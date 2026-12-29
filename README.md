@@ -8,9 +8,9 @@ En enda html-fil utan beroenden.
 
 Öppna sidan i webbläsaren. På iPhone: dela-knappen i Safari, "Lägg till på hemskärmen". Då fungerar den också utan nät.
 
-- **rec**: tryck på en cell och gör ett ljud
-- **spela**: tryck för att spela, håll för att redigera
-- **mute**: tysta eller släpp fram celler
+- Tryck på en cell för att spela den, håll för att redigera
+- **rec** (av/på): tryck på en cell och gör ett ljud
+- **mute** (av/på): tysta eller släpp fram celler
 - **projekt**: spara, exportera och importera ljud
 
 ## Bra att veta

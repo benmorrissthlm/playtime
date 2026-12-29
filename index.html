@@ -168,7 +168,7 @@ main>.row>[data-mode=rec]{flex:1.15}
 </head>
 <body>
 <main>
-<div class="row"><button id="play" aria-label="spela eller stoppa"><svg class="go" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><svg class="no" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button><button data-mode="rec">rec</button><button data-mode="hit">spela</button><button data-mode="mute">mute</button><button id="seqbtn" aria-label="tempo och sekvens"><output id="bpmo">100</output></button><button id="fxbtn">fx</button><button id="probtn" aria-label="projekt och ljud">projekt</button></div>
+<div class="row"><button id="play" aria-label="spela eller stoppa"><svg class="go" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg><svg class="no" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button><button data-mode="rec">rec</button><button data-mode="mute">mute</button><button id="seqbtn" aria-label="tempo och sekvens"><output id="bpmo">100</output></button><button id="fxbtn">fx</button><button id="probtn" aria-label="projekt och ljud">projekt</button></div>
 
 
 
@@ -592,7 +592,8 @@ function setMode(m){
  all('[data-mode]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode===m));$('#thrrow').hidden=m!=='rec';
  say(tips?{rec:'tryck på en cell och gör ett ljud. håll för att redigera.',hit:'tryck för att spela. håll för att redigera.',mute:'tryck på celler för att tysta eller släppa fram.',edit:'tryck på en cell för att redigera.',one:'tryck på steget som ska bli 1:an. a och b flyttas tillsammans.'}[m]:'')
 }
-all('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+// rec och mute slås av och på. utan något av dem spelar man
+all('[data-mode]').forEach(b=>b.onclick=()=>setMode(mode===b.dataset.mode?'hit':b.dataset.mode));
 const mem=new Map();
 const db=new Promise(res=>{try{const r=indexedDB.open('stegsampler',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});
 async function store(mode,fn){const d=await db;if(!d)return;return new Promise(res=>{try{const t=d.transaction('f',mode),r=fn(t.objectStore('f'));t.oncomplete=()=>res(r.result);t.onerror=t.onabort=()=>res()}catch(e){res()}})}
