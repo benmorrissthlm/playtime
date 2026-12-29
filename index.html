@@ -215,8 +215,11 @@ main>.row>[data-mode=rec]{flex:1.15}
 <div data-t="ses">
 <input id="pname" aria-label="projektets namn, tryck för att byta" enterkeyhint="done" autocomplete="off">
 <p id="cur"></p>
+<div id="ask" hidden><p class="lbl">du har ändringar som inte är sparade.</p>
+<div class="row"><button id="anew" class="main">spara som ny</button><button id="aover">spara över</button></div>
+<div class="row"><button id="adrop">släng ändringarna</button><button id="aback">avbryt</button></div></div>
 <div id="plist"></div>
-<div class="row"><button id="psave" class="main">spara</button><button id="pdup">kopia</button><button id="pdel">radera</button><button id="tips" aria-pressed="false">tips</button></div>
+<div class="row"><button id="psave" class="main">spara</button><button id="pdup">spara som ny</button><button id="pdel">radera</button><button id="tips" aria-pressed="false">tips</button></div>
 </div>
 <div data-t="exp">
 <p id="einfo"></p>
@@ -381,7 +384,7 @@ all('[data-eng]').forEach(b=>b.onclick=()=>{eng=b.dataset.eng;audio();master();f
 $('#leo').onclick=()=>{leo=!leo;$('#leo').setAttribute('aria-pressed',leo);audio();master();fxShow()};
 const note=t=>$('#pmsg').textContent=t;
 let bars=2;
-function barShow(){exportReset();$('#einfo').textContent=(bars*240/$('#bpm').value).toFixed(1).replace('.',',')+' s · '+$('#bpm').value+' bpm';all('[data-bars]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.bars===bars));all('[data-x]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.x===part));all('[data-pt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pt===ptab));all('[data-t]').forEach(e=>e.hidden=e.dataset.t!==ptab)}
+function barShow(){exportReset();askShow(false);$('#einfo').textContent=(bars*240/$('#bpm').value).toFixed(1).replace('.',',')+' s · '+$('#bpm').value+' bpm';all('[data-bars]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.bars===bars));all('[data-x]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.x===part));all('[data-pt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pt===ptab));all('[data-t]').forEach(e=>e.hidden=e.dataset.t!==ptab)}
 let part='mix',ptab='ses';
 all('[data-x]').forEach(b=>b.onclick=()=>{part=b.dataset.x;barShow()});
 all('[data-pt]').forEach(b=>b.onclick=()=>{ptab=b.dataset.pt;note('');barShow();if(ptab==='lib'){libFrom='pro';audio();list()}});
@@ -416,15 +419,20 @@ function apply_(d){
 }
 const blank=()=>({smp:Array(32).fill(null),filt:[],fx:fx0,div:'3/16',rtype:'room',dtype:'tape',eng:'clean',leo:false,bpm:100});
 async function use_(name,data){ready=false;apply_(data);pname=name;savedSig=sig();lastSig='';ready=true;await autosave();hreset();sessions()}
-let pending='';
-function guard(key){if(!dirty()||pending===key){pending='';return true}pending=key;note('osparade ändringar. tryck igen för att byta utan att spara.');return false}
-async function load(name){if(name===pname&&!dirty())return;if(!guard(name))return;const d=await getP('s:'+name);if(!d)return note('kunde inte läsa projektet.');await use_(name,d);note('')}
+// byter aldrig projekt med osparade ändringar utan att fråga
+let pending=null;
+function askShow(on){$('#ask').hidden=!on;$('#plist').hidden=on;$('#psave').parentNode.hidden=on;if(!on)pending=null}
+function guard(go){if(!dirty())return go();sessions();note('');askShow(true);pending=go;$('#aover').hidden=!pname;$('#aover').textContent='spara över '+pname}
+const saveNew=async()=>{pname=await free(pname.replace(/ \d+$/,'')||'projekt');await save()};
+const answer=fn=>async()=>{const go=pending;if(!go)return;askShow(false);if(fn){await fn();await go()}else sessions()};
+$('#anew').onclick=answer(saveNew);$('#aover').onclick=answer(save);$('#adrop').onclick=answer(async()=>{});$('#aback').onclick=answer(null);
+async function load(name){if(name===pname&&!dirty())return;return guard(async()=>{const d=await getP('s:'+name);if(!d)return note('kunde inte läsa projektet.');await use_(name,d);note('')})}
 async function sessions(){
  const all_=await names(),count=samples.filter(Boolean).length;
  $('#pname').value=pname||'nytt projekt';$('#cur').textContent=$('#bpm').value+' bpm · '+count+' ljud · '+(dirty()?'osparade ändringar':pname?'sparat':'inte sparat än');
  $('#tips').setAttribute('aria-pressed',tips);
  const tile=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;return b};
- const add=tile('+',async()=>{if(!guard('+'))return;await use_('',blank());note('')});add.className='add';add.ariaLabel='nytt projekt';
+ const add=tile('+',()=>guard(async()=>{await use_('',blank());note('')}));add.className='add';add.ariaLabel='nytt projekt';
  $('#plist').replaceChildren(...all_.map(n=>{const b=tile(n,()=>load(n));b.setAttribute('aria-pressed',n===pname);return b}),add)
 }
 $('#pname').onfocus=e=>e.target.select();
@@ -437,7 +445,7 @@ $('#pname').onchange=async e=>{
  lastSig='';await autosave();note('');sessions()
 };
 $('#psave').onclick=async()=>{await save();sessions()};
-$('#pdup').onclick=async()=>{pname=await free(pname||'projekt');await save();sessions()};
+$('#pdup').onclick=async()=>{await saveNew();sessions()};
 $('#pdel').onclick=()=>sure($('#pdel'),async()=>{ready=false;if(pname)await del('s:'+pname);apply_(blank());pname='';savedSig=sig();lastSig='';ready=true;await autosave();hreset();sessions()});
 $('#tips').onclick=()=>{tips=!tips;try{localStorage.setItem('tips',tips?'1':'0')}catch(e){}setMode(mode);$('#probtn').click()};
 function wav(b,start,len){
