@@ -163,6 +163,7 @@ label.tempo span{width:auto;margin-right:var(--s3);color:var(--mut)}
 main>.row>button{padding-left:0;padding-right:0}
 main>.row>#probtn{flex:1.4}
 main>.row>[data-mode=rec]{flex:1.15}
+#plib:has(>:not(.add))::after,#list:has(>:not(.add))::after{content:"håll på ett ljud för att ta bort det.";grid-column:1/-1;padding-top:var(--s2);color:var(--mut)}
 </style>
 </head>
 <body>
@@ -451,7 +452,7 @@ $('#tips').onclick=()=>{tips=!tips;try{localStorage.setItem('tips',tips?'1':'0')
 function wav(b,start,len){
  const v=new DataView(new ArrayBuffer(44+len*4)),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
  w(0,'RIFF');v.setUint32(4,36+len*4,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,b.sampleRate,true);v.setUint32(28,b.sampleRate*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,len*4,true);
- for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++)v.setInt16(44+i*4+c*2,Math.max(-1,Math.min(1,d[start+i]||0))*32767,true)}
+ for(let c=0;c<2;c++){const d=b.getChannelData(Math.min(c,b.numberOfChannels-1));for(let i=0;i<len;i++)v.setInt16(44+i*4+c*2,Math.max(-1,Math.min(1,d[start+i]||0))*32767,true)}
  return new Blob([v.buffer],{type:'audio/wav'})
 }
 async function render(part){
@@ -575,8 +576,13 @@ function finish(i){
  const b=ctx.createBuffer(1,len,ctx.sampleRate),d=b.getChannelData(0);let o=0;
  for(const c of chunks){d.set(c,o);o+=c.length}
  const f=Math.min(200,len);for(let k=0;k<f;k++){d[k]*=k/f;d[len-1-k]*=k/f}
- samples[i]=b;chunks=[];draw(i);mark();say('inspelat. håll på cellen för att redigera.')
+ samples[i]=b;chunks=[];draw(i);mark();say('inspelat. ljudet ligger också i banken.');toBank(b)
 }
+// varje inspelning sparas i ljudbanken, så den kan hämtas till andra celler och projekt
+let banked=Promise.resolve();
+function toBank(b){banked=banked.then(async()=>{
+ const n=(await keys()).reduce((m,k)=>Math.max(m,+(/^insp (\d+)\.wav$/.exec(k)?.[1]||0)),0)+1,name='insp '+String(n).padStart(2,'0')+'.wav',data=await wav(b,0,b.length).arrayBuffer();
+ mem.set(name,data);await store('readwrite',o=>o.put(data,name))}).catch(()=>{})}
 function disarm(){armed=null;chunks=[];mark()}
 function micOff(){disarm();if(!stream)return;proc.disconnect();src.disconnect();stream.getTracks().forEach(t=>t.stop());stream=null;session('playback')}
 let last='rec';
@@ -591,10 +597,19 @@ const mem=new Map();
 const db=new Promise(res=>{try{const r=indexedDB.open('stegsampler',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});
 async function store(mode,fn){const d=await db;if(!d)return;return new Promise(res=>{try{const t=d.transaction('f',mode),r=fn(t.objectStore('f'));t.oncomplete=()=>res(r.result);t.onerror=t.onabort=()=>res()}catch(e){res()}})}
 async function list(){
- const all_=[...new Set([...(await store('readonly',o=>o.getAllKeys())||[]),...mem.keys()])].filter(n=>!n.startsWith('s:')).sort();
+ const all_=[...new Set([...(await store('readonly',o=>o.getAllKeys())||[]),...mem.keys()])].filter(n=>!n.startsWith('s:')).sort((a,b)=>a.localeCompare(b,'sv',{numeric:true}));
  const tile=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;return b};
  const add=tile('+',()=>$('#file').click());add.className='add';add.ariaLabel='importera ljud';
- $(libFrom==='pro'?'#plib':'#list').replaceChildren(...all_.map(n=>{const b=tile(n.replace(/\.[^.]+$/,''),()=>use(n));b.ariaLabel=n;return b}),add)
+ $(libFrom==='pro'?'#plib':'#list').replaceChildren(...all_.map(n=>{const b=tile(n.replace(/\.[^.]+$/,''),()=>use(n));b.ariaLabel=n;removable(b,n);return b}),add)
+}
+// håll på ett ljud i banken för att ta bort det. celler och sparade projekt behåller sin egen kopia
+function removable(b,n){
+ const label=b.textContent,play=b.onclick;let t,ask=false,held=false,back;
+ const reset=()=>{ask=false;b.textContent=label};
+ b.onpointerdown=()=>{held=false;t=setTimeout(()=>{held=true;ask=true;b.textContent='radera?';clearTimeout(back);back=setTimeout(reset,3000)},500)};
+ b.onpointerup=b.onpointerleave=b.onpointercancel=()=>clearTimeout(t);
+ b.oncontextmenu=e=>e.preventDefault();
+ b.onclick=async()=>{if(held){held=false;return}if(!ask)return play();clearTimeout(back);await del(n);list()}
 }
 async function use(n){
  const i=cur,data=mem.get(n)||await store('readonly',o=>o.get(n));
