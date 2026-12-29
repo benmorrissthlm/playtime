@@ -381,7 +381,7 @@ all('[data-eng]').forEach(b=>b.onclick=()=>{eng=b.dataset.eng;audio();master();f
 $('#leo').onclick=()=>{leo=!leo;$('#leo').setAttribute('aria-pressed',leo);audio();master();fxShow()};
 const note=t=>$('#pmsg').textContent=t;
 let bars=2;
-function barShow(){$('#einfo').textContent=(bars*240/$('#bpm').value).toFixed(1).replace('.',',')+' s · '+$('#bpm').value+' bpm';all('[data-bars]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.bars===bars));all('[data-x]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.x===part));all('[data-pt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pt===ptab));all('[data-t]').forEach(e=>e.hidden=e.dataset.t!==ptab)}
+function barShow(){exportReset();$('#einfo').textContent=(bars*240/$('#bpm').value).toFixed(1).replace('.',',')+' s · '+$('#bpm').value+' bpm';all('[data-bars]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.bars===bars));all('[data-x]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.x===part));all('[data-pt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pt===ptab));all('[data-t]').forEach(e=>e.hidden=e.dataset.t!==ptab)}
 let part='mix',ptab='ses';
 all('[data-x]').forEach(b=>b.onclick=()=>{part=b.dataset.x;barShow()});
 all('[data-pt]').forEach(b=>b.onclick=()=>{ptab=b.dataset.pt;note('');barShow();if(ptab==='lib'){libFrom='pro';audio();list()}});
@@ -453,20 +453,23 @@ async function render(part){
  finally{[ctx,out,revIn,dlyIn,rlp,rout,dout,conv,dnodes,dl,dg,dfs,mst,mo,mrin,mdin,mrlp,mrout,mdout,mconv]=keep}
  const b=await oc.startRendering();return wav(b,Math.round((L+.012)*sr),Math.round(L*sr))
 }
-function offer(data,name){
+// försöker spara direkt. vägrar webbläsaren (renderingen tog för lång tid) blir exportknappen en sparknapp
+async function offer(data,name){
+ const file=new File([data],name,{type:'audio/wav'}),share=matchMedia('(pointer:coarse)').matches&&!!navigator.canShare&&navigator.canShare({files:[file]});
+ const download=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=name;document.body.append(a);a.click();a.remove()};
+ const save=async()=>{if(!share){download();return true}try{await navigator.share({files:[file]});return true}catch(e){if(e.name==='AbortError')return true;return false}};
+ if(await save())return note('');
  const b=document.createElement('button');b.className='main';b.style.width='100%';b.textContent='spara '+name;
- b.onclick=async()=>{
-  try{const file=new File([data],name,{type:'audio/wav'});if(navigator.canShare&&navigator.canShare({files:[file]}))return await navigator.share({files:[file]})}catch(e){if(e.name==='AbortError')return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=name;document.body.append(a);a.click();a.remove()
- };
- $('#pmsg').replaceChildren(b,'händer inget? öppna Playtime via kortet eller länken i chatten, inte filen.')
+ b.onclick=async()=>{if(!await save())download();exportReset()};
+ $('#exp').hidden=true;$('#pmsg').replaceChildren(b)
 }
+function exportReset(){$('#exp').hidden=false;if($('#pmsg button'))$('#pmsg').replaceChildren()}
 $('#exp').onclick=async()=>{
  note('renderar…');
  try{
   const data=await render(part),filename=($('#pname').value.trim()||'loop').replace(/[^\wåäöÅÄÖ-]+/g,'_')+'_'+$('#bpm').value+'bpm_'+part+'.wav';
   const dls=typeof window.claude?.use==='function'?await window.claude.use('downloads'):null;
-  if(dls){await dls.save({filename,data});note('klar: '+filename)}else offer(data,filename)
+  if(dls){await dls.save({filename,data});note('klar: '+filename)}else await offer(data,filename)
  }catch(e){note('exporten gick inte: '+(e.code||e.message))}
 };
 $('#probtn').onclick=()=>{close();$('#prosheet').hidden=false;document.body.classList.add('open');barShow();sessions();if(ptab==='lib'){libFrom='pro';list()}};
