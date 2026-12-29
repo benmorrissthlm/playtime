@@ -90,7 +90,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 label{height:32px}
 .hist #thrrow{flex:1;margin:0}
 .hist #undo{margin-left:auto}
-#msg{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:696px;margin:auto;z-index:5;padding:8px 12px;background:var(--ink);color:var(--bg);border-radius:6px;pointer-events:none}
+#msg{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-width:696px;margin:auto;z-index:5;padding:8px 12px;background:var(--ink);color:var(--bg);border-radius:6px;cursor:pointer}
 #msg:empty{display:none}
 #seqbtn output{width:auto;font-size:14px}
 #probtn{position:relative}
@@ -232,7 +232,7 @@ main>.row>[data-mode=rec]{flex:1.15}
 <p id="pmsg" role="status"></p>
 </section>
 <script>
-const $=s=>document.querySelector(s),all=s=>document.querySelectorAll(s),say=t=>{$('#msg').textContent=t;clearTimeout(sayT);if(!tips&&t)sayT=setTimeout(()=>$('#msg').textContent='',6000)};
+const $=s=>document.querySelector(s),all=s=>document.querySelectorAll(s),say=t=>{$('#msg').textContent=t;clearTimeout(sayT);if(t)sayT=setTimeout(()=>$('#msg').textContent='',t.length>60?6000:3000)};
 let tips=false,sayT;try{tips=localStorage.getItem('tips')==='1'}catch(e){}
 let ctx,out,mode='rec',stream,src,proc,armed=null,chunks=[],pre=null,quiet=0,len=0,timer,step=0,next=0,cur=0,clip=null;
 let ext=false,run=false,tick=0,port=null,midi=null,hold,held=false;
@@ -576,7 +576,7 @@ function finish(i){
  const b=ctx.createBuffer(1,len,ctx.sampleRate),d=b.getChannelData(0);let o=0;
  for(const c of chunks){d.set(c,o);o+=c.length}
  const f=Math.min(200,len);for(let k=0;k<f;k++){d[k]*=k/f;d[len-1-k]*=k/f}
- samples[i]=b;chunks=[];draw(i);mark();say('inspelat. ljudet ligger också i banken.');toBank(b)
+ samples[i]=b;chunks=[];draw(i);mark();say(tips?'inspelat. ljudet ligger också i banken.':'');toBank(b)
 }
 // varje inspelning sparas i ljudbanken, så den kan hämtas till andra celler och projekt
 let banked=Promise.resolve();
@@ -656,6 +656,7 @@ const cells=()=>({s:samples.slice(),f:filt.map(x=>({...x}))}),ckey=c=>JSON.strin
 addEventListener('resize',()=>pads.forEach((p,i)=>draw(i)));
 all('[data-bank]').forEach(b=>b.onclick=()=>{if(!$('#sheet').hidden)close();all('[data-bank]').forEach(x=>x.setAttribute('aria-pressed',x===b));[...$('#grids').children].forEach((w,n)=>w.hidden=n!==+b.dataset.bank);pads.forEach((p,i)=>draw(i))});
 new MutationObserver(()=>$('#bpmv').textContent=$('#bpmo').textContent).observe($('#bpmo'),{childList:true});
+$('#msg').onclick=()=>say('');
 function hbtn(){$('#undo').disabled=!past.length;$('#redo').disabled=!fut.length}
 function hreset(){past=[];fut=[];base=cells();hbtn()}
 function commit(){if(!ready||down)return;const now=cells();if(!base)base=now;else if(ckey(now)!==ckey(base)){past.push(base);if(past.length>50)past.shift();fut=[];base=now}hbtn()}
